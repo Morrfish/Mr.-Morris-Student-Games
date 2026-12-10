@@ -43,17 +43,26 @@ canvas{display:block;width:100%;touch-action:none;user-select:none}
 .over.on{display:grid}
 .over b{display:block;font:800 40px/1.05 Archivo,sans-serif;color:var(--line)}
 .over p{margin:8px 0 14px}
+.rules{position:fixed;inset:0;z-index:10;display:none;place-items:center;padding:16px;background:rgba(0,0,0,.45)}
+.rules.on{display:grid}
+.sheet{background:var(--card);color:var(--ink);border-radius:18px;max-width:560px;width:100%;max-height:calc(100vh - 32px);overflow:auto;padding:22px 22px 18px}
+.sheet h2{font:800 28px/1.1 Archivo,sans-serif;margin:0 0 12px}
+.sheet h3{font:700 18px Archivo,sans-serif;margin:18px 0 4px}
+.sheet p{margin:4px 0}.sheet ol,.sheet ul{margin:4px 0;padding-left:22px}.sheet li{margin:5px 0}
+.ex{display:block;width:100%;max-width:300px;margin:0 auto;background:var(--bg);border-radius:12px}
+.cap{text-align:center;color:var(--mute);font-size:14px}
+.sheet .new{width:100%;margin-top:16px}
 details{margin-top:22px;background:var(--card);border:1.5px solid var(--edge);border-radius:12px;padding:12px 16px}
 summary{font-weight:600;cursor:pointer;min-height:28px}
 details li{margin:4px 0}
 </style>
 <div class="wrap">
 <h1>Slitherlink</h1>
-<p class="sub">Draw one loop. Each number counts its sides on the loop.</p>
+<p class="sub">Draw one loop. Each number counts its sides on the loop. New here? Tap Rules.</p>
 <div class="bar">
   <div class="seg" id="size"><button data-v="4">4×4</button><button data-v="5">5×5</button><button data-v="6">6×6</button><button data-v="7">7×7</button><button data-v="8">8×8</button><button data-v="9">9×9</button><button data-v="10">10×10</button></div>
   <div class="seg" id="diff"><button data-v="easy">Easy</button><button data-v="medium">Medium</button><button data-v="hard">Hard</button></div>
-  <button class="new" id="newBtn">New puzzle</button>
+  <button class="new" id="newBtn">New puzzle</button><button id="rulesBtn">Rules</button>
 </div>
 <div class="board" id="board">
   <canvas id="cv"></canvas>
@@ -63,16 +72,42 @@ details li{margin:4px 0}
 <div class="acts">
   <button id="undo">Undo</button><button id="hint">Hint</button><button id="clear">Clear</button><button id="reveal">Reveal</button>
 </div>
-<details>
-<summary>How to play</summary>
+<div class="rules" id="rules" role="dialog" aria-modal="true" aria-labelledby="rulesT">
+<div class="sheet">
+<h2 id="rulesT">How to play Slitherlink</h2>
+<svg viewBox="0 0 200 140" class="ex" aria-label="Example: a 3 by 2 puzzle and its solved loop">
+<g fill="none" stroke="var(--line)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M30 20H76.7V70H170V120H30Z"/></g>
+<g font-family="Archivo,Inter,sans-serif" font-weight="700" font-size="26" text-anchor="middle" fill="var(--ink)"><text x="53.3" y="54">3</text><text x="146.7" y="54">1</text><text x="100" y="104">2</text><text x="146.7" y="104">3</text></g>
+<g fill="var(--ink)"><circle cx="30.0" cy="20" r="4"/><circle cx="30.0" cy="70" r="4"/><circle cx="30.0" cy="120" r="4"/><circle cx="76.7" cy="20" r="4"/><circle cx="76.7" cy="70" r="4"/><circle cx="76.7" cy="120" r="4"/><circle cx="123.3" cy="20" r="4"/><circle cx="123.3" cy="70" r="4"/><circle cx="123.3" cy="120" r="4"/><circle cx="170.0" cy="20" r="4"/><circle cx="170.0" cy="70" r="4"/><circle cx="170.0" cy="120" r="4"/></g>
+</svg>
+<p class="cap">Example: each number matches how many of its sides the red loop uses.</p>
+<h3>The goal</h3>
+<p>Connect the dots with lines to make <b>one closed loop</b>.</p>
+<h3>The rules</h3>
+<ol>
+<li><b>One loop only.</b> All your lines must join into a single loop. No extra loops.</li>
+<li><b>No branches or crossings.</b> Every dot has either 0 or 2 lines touching it, never 1, 3 or 4.</li>
+<li><b>Lines go between neighbor dots</b>, up, down, left or right. No diagonals.</li>
+<li><b>Numbers count sides.</b> A number tells how many of the 4 sides around its square are part of the loop. A 0 means none, a 3 means three.</li>
+<li><b>Blank squares are free.</b> They can have any number of sides used.</li>
+<li>Every puzzle has exactly <b>one</b> correct answer.</li>
+</ol>
+<h3>Controls</h3>
 <ul>
-<li>Tap the space between two dots to draw a line. Tap again for an ✕ (no line here), again to erase.</li>
-<li>Drag from dot to dot to draw several lines at once. Dragging along an existing line erases it.</li>
-<li>Make a single closed loop with no branches or crossings.</li>
-<li>A number tells how many of the 4 sides around it are part of the loop. Blank squares can have any number.</li>
-<li>Numbers turn gray when satisfied and red when they have too many lines.</li>
+<li><b>Tap</b> between two dots to draw a line. Tap again for an ✕ (you know there's no line), and again to erase.</li>
+<li><b>Drag</b> from dot to dot to draw several lines. Drag along a line to erase it.</li>
+<li>Numbers turn <b>gray</b> when they have the right count and <b>red</b> when they have too many.</li>
+<li><b>Hint</b> points out a wrong line or adds a correct one. <b>Reveal</b> shows the answer.</li>
 </ul>
-</details>
+<h3>Tips to get started</h3>
+<ul>
+<li>Put ✕ on all four sides of every 0.</li>
+<li>Two 3s side by side: the line between them and both outer sides are always lines.</li>
+<li>A 3 in a corner of the board: both of its outside corner edges are lines.</li>
+<li>A dot with one line must continue; a dot with three ✕s around it can't have a line.</li>
+</ul>
+<button class="new" id="rulesClose">Let's play</button>
+</div></div>
 </div>
 <script>
 {
@@ -264,6 +299,11 @@ $('hint').onclick=()=>{if(done||!sol.some(x=>x))return;hints++;
   if(e<0)return;undo.push([[e,ps[e]]]);ps[e]=1;flash={e,bad:false,until:Date.now()+1600};setMsg('Added a line');pulse();changed()};
 $('reveal').onclick=()=>{if(done||!sol.some(x=>x))return;for(let e=0;e<G.E;e++)ps[e]=sol[e]?1:(ps[e]===2?0:ps[e]===1?0:0);draw();win(true)};
 $('newBtn').onclick=$('again').onclick=generate;
+const showRules=on=>$('rules').classList.toggle('on',on);
+$('rulesBtn').onclick=()=>showRules(true);$('rulesClose').onclick=()=>{showRules(false);try{localStorage.setItem('slither-seen','1')}catch(e){}};
+$('rules').onclick=ev=>{if(ev.target.id==='rules')$('rulesClose').click()};
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape')$('rulesClose').click()});
+let seen=false;try{seen=!!localStorage.getItem('slither-seen')}catch(e){}if(!seen)showRules(true);
 document.addEventListener('keydown',ev=>{if((ev.ctrlKey||ev.metaKey)&&ev.key==='z'){ev.preventDefault();$('undo').click()}});
 
 function seg(id,cur,set){const el=$(id);const upd=()=>el.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==cur()));
