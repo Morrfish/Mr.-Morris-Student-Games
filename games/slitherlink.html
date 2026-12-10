@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Slitherlink</title>
+<meta name="claude:search" content="A playable Slitherlink logic puzzle, also called Loop the Loop or Fences. Draw one continuous loop between the dots so each number tells how many of its four sides the loop uses. Pick any board from 4×4 up to 10×10 in easy, medium or hard, with new puzzles generated each time, undo, hints and a timer. Clean puzzle-book look with red lines on white.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: puzzle-book page, calm and exact.
+   IDEA: a printed logic puzzle you solve with a red pen.
+   PICTURE: the board itself, large, at the top.
+   COLOUR and TYPE: white paper, black ink, Bluffton red pen; Archivo + Inter.
+   LAYOUT: title, controls, board, actions, rules. */
+:root{color-scheme:light dark;--bg:light-dark(#f6f5f2,#121212);--card:light-dark(#fff,#1c1c1c);--ink:light-dark(#141414,#f1f1f1);--mute:light-dark(#8b8b8b,#7d7d7d);--line:light-dark(#d7263d,#ff4d5e);--ok:light-dark(#b9b9b9,#555);--edge:light-dark(#e4e2dc,#2c2c2c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+button{font:600 15px Inter,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--edge);background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--line);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:640px;margin:0 auto;padding:20px max(4vw,14px) 40px}
+h1{font:800 clamp(32px,7vw,44px)/1.05 Archivo,sans-serif;margin:0 0 4px;letter-spacing:-.01em}
+.sub{margin:0 0 16px;color:var(--mute)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.seg{display:flex;border:1.5px solid var(--edge);border-radius:10px;overflow:hidden;background:var(--card)}
+.seg button{border:0;border-radius:0;padding:0 12px}
+#size{width:100%}#size button{flex:1;padding:0 2px;font-size:14px;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.new{background:var(--line);border-color:var(--line);color:#fff}
+.board{position:relative;background:var(--card);border-radius:16px;border:1.5px solid var(--edge);padding:6px}
+canvas{display:block;width:100%;touch-action:none;user-select:none}
+.status{display:flex;justify-content:space-between;align-items:center;margin:10px 2px;font-weight:600}
+.time{font:700 20px Archivo,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.msg{color:var(--mute);font-weight:400;font-size:14px;text-align:right}
+.acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.over{position:absolute;inset:0;display:none;place-items:center;background:color-mix(in srgb,var(--card) 82%,transparent);border-radius:16px;text-align:center}
+.over.on{display:grid}
+.over b{display:block;font:800 40px/1.05 Archivo,sans-serif;color:var(--line)}
+.over p{margin:8px 0 14px}
+details{margin-top:22px;background:var(--card);border:1.5px solid var(--edge);border-radius:12px;padding:12px 16px}
+summary{font-weight:600;cursor:pointer;min-height:28px}
+details li{margin:4px 0}
+</style>
+<div class="wrap">
+<h1>Slitherlink</h1>
+<p class="sub">Draw one loop. Each number counts its sides on the loop.</p>
+<div class="bar">
+  <div class="seg" id="size"><button data-v="4">4×4</button><button data-v="5">5×5</button><button data-v="6">6×6</button><button data-v="7">7×7</button><button data-v="8">8×8</button><button data-v="9">9×9</button><button data-v="10">10×10</button></div>
+  <div class="seg" id="diff"><button data-v="easy">Easy</button><button data-v="medium">Medium</button><button data-v="hard">Hard</button></div>
+  <button class="new" id="newBtn">New puzzle</button>
+</div>
+<div class="board" id="board">
+  <canvas id="cv"></canvas>
+  <div class="over" id="over"><div><b id="overT">Solved!</b><p id="overP"></p><button class="new" id="again">Next puzzle</button></div></div>
+</div>
+<div class="status"><span class="time" id="time">0:00</span><span class="msg" id="msg">Generating…</span></div>
+<div class="acts">
+  <button id="undo">Undo</button><button id="hint">Hint</button><button id="clear">Clear</button><button id="reveal">Reveal</button>
+</div>
+<details>
+<summary>How to play</summary>
+<ul>
+<li>Tap the space between two dots to draw a line. Tap again for an ✕ (no line here), again to erase.</li>
+<li>Drag from dot to dot to draw several lines at once. Dragging along an existing line erases it.</li>
+<li>Make a single closed loop with no branches or crossings.</li>
+<li>A number tells how many of the 4 sides around it are part of the loop. Blank squares can have any number.</li>
+<li>Numbers turn gray when satisfied and red when they have too many lines.</li>
+</ul>
+</details>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d');
+let W=7,H=7,diff='medium',G,clues,sol,ps,undo=[],t0=0,timer=null,done=false,flash=null,hints=0,genId=0;
+
+function build(W,H){
+  const HE=(H+1)*W,E=HE+H*(W+1),NV=(H+1)*(W+1);
+  const h=(r,c)=>r*W+c,v=(r,c)=>HE+r*(W+1)+c;
+  const cellE=[],vertE=[],edgeV=[];
+  for(let r=0;r<H;r++)for(let c=0;c<W;c++)cellE.push([h(r,c),h(r+1,c),v(r,c),v(r,c+1)]);
+  for(let r=0;r<=H;r++)for(let c=0;c<=W;c++){const l=[];if(c>0)l.push(h(r,c-1));if(c<W)l.push(h(r,c));if(r>0)l.push(v(r-1,c));if(r<H)l.push(v(r,c));vertE.push(l)}
+  for(let r=0;r<=H;r++)for(let c=0;c<W;c++)edgeV[h(r,c)]=[r*(W+1)+c,r*(W+1)+c+1];
+  for(let r=0;r<H;r++)for(let c=0;c<=W;c++)edgeV[v(r,c)]=[r*(W+1)+c,(r+1)*(W+1)+c];
+  return{W,H,HE,E,NV,h,v,cellE,vertE,edgeV};
+}
+
+// ---------- region generator ----------
+function okRegion(g,W,H){
+  const at=(r,c)=>r<0||c<0||r>=H||c>=W?0:g[r*W+c];
+  for(let r=0;r<=H;r++)for(let c=0;c<=W;c++){const a=at(r-1,c-1),b=at(r-1,c),d=at(r,c-1),e=at(r,c);if(a===e&&b===d&&a!==b)return false}
+  const seen=new Uint8Array(W*H),q=[];
+  for(let r=0;r<H;r++)for(let c=0;c<W;c++)if((r===0||c===0||r===H-1||c===W-1)&&!g[r*W+c]&&!seen[r*W+c]){seen[r*W+c]=1;q.push(r*W+c)}
+  while(q.length){const i=q.pop(),r=i/W|0,c=i%W;for(const[dr,dc]of[[1,0],[-1,0],[0,1],[0,-1]]){const R=r+dr,C=c+dc;if(R<0||C<0||R>=H||C>=W)continue;const j=R*W+C;if(!g[j]&&!seen[j]){seen[j]=1;q.push(j)}}}
+  for(let i=0;i<W*H;i++)if(!g[i]&&!seen[i])return false;
+  return true;
+}
+function genRegion(W,H){
+  const g=new Uint8Array(W*H);g[(Math.random()*W*H)|0]=1;
+  const target=Math.round(W*H*(0.45+Math.random()*0.15));let n=1,tries=0;
+  while(n<target&&tries<W*H*60){tries++;
+    const cells=[];for(let i=0;i<W*H;i++)if(g[i])cells.push(i);
+    const i=cells[(Math.random()*cells.length)|0],r=i/W|0,c=i%W;
+    const [dr,dc]=[[1,0],[-1,0],[0,1],[0,-1]][(Math.random()*4)|0];const R=r+dr,C=c+dc;
+    if(R<0||C<0||R>=H||C>=W||g[R*W+C])continue;
+    g[R*W+C]=1;if(okRegion(g,W,H))n++;else g[R*W+C]=0;
+  }
+  return g;
+}
+
+// ---------- solver (counts up to 2 solutions) ----------
+function propagate(st,cl){
+  let ch=true;
+  while(ch){ch=false;
+    for(const l of G.vertE){let on=0,un=0;for(const e of l){if(st[e]===1)on++;else if(st[e]<0)un++}
+      if(on>2)return false;
+      if(on===2){if(un){for(const e of l)if(st[e]<0)st[e]=0;ch=true}}
+      else if(on===1){if(!un)return false;if(un===1){for(const e of l)if(st[e]<0)st[e]=1;ch=true}}
+      else if(un===1){for(const e of l)if(st[e]<0)st[e]=0;ch=true}}
+    for(let i=0;i<cl.length;i++){const k=cl[i];if(k<0)continue;let on=0,un=0;const l=G.cellE[i];
+      for(const e of l){if(st[e]===1)on++;else if(st[e]<0)un++}
+      if(on>k||on+un<k)return false;
+      if(un){if(on===k){for(const e of l)if(st[e]<0)st[e]=0;ch=true}else if(on+un===k){for(const e of l)if(st[e]<0)st[e]=1;ch=true}}}
+  }
+  return true;
+}
+function loopOK(st,cl){ // st values: 1 = line, anything else = none
+  for(let i=0;i<cl.length;i++)if(cl[i]>=0){let n=0;for(const e of G.cellE[i])if(st[e]===1)n++;if(n!==cl[i])return false}
+  return singleLoop(st);
+}
+function singleLoop(st){
+  let total=0,start=-1;
+  for(let v=0;v<G.NV;v++){let d=0;for(const e of G.vertE[v])if(st[e]===1)d++;if(d!==0&&d!==2)return false}
+  for(let e=0;e<G.E;e++)if(st[e]===1){total++;if(start<0)start=e}
+  if(!total)return false;
+  const seen=new Uint8Array(G.E),q=[start];seen[start]=1;let n=0;
+  while(q.length){const e=q.pop();n++;for(const v of G.edgeV[e])for(const f of G.vertE[v])if(st[f]===1&&!seen[f]){seen[f]=1;q.push(f)}}
+  return n===total;
+}
+function hasCycle(st){
+  const p=new Int32Array(G.NV).map((_,i)=>i);const f=x=>{while(p[x]!==x){p[x]=p[p[x]];x=p[x]}return x};
+  for(let e=0;e<G.E;e++)if(st[e]===1){const a=f(G.edgeV[e][0]),b=f(G.edgeV[e][1]);if(a===b)return true;p[a]=b}
+  return false;
+}
+function countSolutions(cl,limit){
+  let count=0,nodes=0,abort=false;
+  (function go(st){
+    if(++nodes>limit){abort=true;return}
+    if(!propagate(st,cl))return;
+    if(hasCycle(st)){for(let e=0;e<G.E;e++)if(st[e]<0)st[e]=0;if(loopOK(st,cl))count++;return}
+    let pick=-1;
+    for(const l of G.vertE){let on=0,u=-1;for(const e of l){if(st[e]===1)on++;else if(st[e]<0)u=e}if(on===1&&u>=0){pick=u;break}}
+    if(pick<0)for(let i=0;i<cl.length&&pick<0;i++)if(cl[i]>0)for(const e of G.cellE[i])if(st[e]<0){pick=e;break}
+    if(pick<0)for(let e=0;e<G.E;e++)if(st[e]<0){pick=e;break}
+    if(pick<0)return;
+    for(const val of[1,0]){const s=st.slice();s[pick]=val;go(s);if(count>=2||abort)return}
+  })(new Int8Array(G.E).fill(-1));
+  return abort?-1:count;
+}
+
+// ---------- generation ----------
+async function generate(){
+  const id=++genId;done=false;$('over').classList.remove('on');setMsg('Generating…');
+  G=build(W,H);clues=new Int8Array(W*H).fill(-1);sol=new Uint8Array(G.E);ps=new Uint8Array(G.E);undo=[];hints=0;flash=null;layout();draw();
+  const limit=W*H>60?6000:20000;
+  for(let a=0;a<50;a++){
+    const g=genRegion(W,H),cell=i=>i<0?0:g[i];
+    sol=new Uint8Array(G.E);
+    for(let r=0;r<=H;r++)for(let c=0;c<W;c++)sol[G.h(r,c)]=(r>0?g[(r-1)*W+c]:0)!==(r<H?g[r*W+c]:0)?1:0;
+    for(let r=0;r<H;r++)for(let c=0;c<=W;c++)sol[G.v(r,c)]=(c>0?g[r*W+c-1]:0)!==(c<W?g[r*W+c]:0)?1:0;
+    const cl=new Int8Array(W*H);for(let i=0;i<W*H;i++){let n=0;for(const e of G.cellE[i])n+=sol[e];cl[i]=n}
+    if(countSolutions(cl,limit)!==1)continue;
+    const keep={easy:.62,medium:.42,hard:0}[diff]*W*H;
+    const order=[...Array(W*H).keys()].sort(()=>Math.random()-.5);let left=W*H,k=0;
+    for(const i of order){
+      if(left<=keep)break;
+      const t=cl[i];cl[i]=-1;
+      if(countSolutions(cl,limit)!==1)cl[i]=t;else left--;
+      if(++k%4===0){setMsg('Generating… '+Math.round(k/order.length*100)+'%');await new Promise(r=>setTimeout(r,0));if(id!==genId)return}
+    }
+    if(id!==genId)return;
+    clues=cl;break;
+  }
+  t0=Date.now();clearInterval(timer);timer=setInterval(tick,1000);tick();
+  setMsg('Tap between dots to draw');draw();
+}
+
+// ---------- drawing ----------
+let pad,cs;
+function layout(){
+  const w=cv.parentElement.clientWidth-12;cs=Math.min(64,(w-28)/Math.max(W,H*0.9));pad=14+(w-28-cs*W)/2;
+  const ch=cs*H+28,dpr=window.devicePixelRatio||1;
+  cv.style.height=ch+'px';cv.width=w*dpr;cv.height=ch*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
+const css=n=>{probe.style.color=`var(${n})`;return getComputedStyle(probe).color};
+const vx=v=>pad+(v%(W+1))*cs,vy=v=>14+((v/(W+1))|0)*cs;
+function draw(){
+  if(!G)return;const w=cv.width,h=cv.height;ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,w,h);ctx.restore();
+  const ink=css('--ink'),line=css('--line'),mute=css('--mute'),ok=css('--ok');
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`700 ${cs*0.52}px Archivo, sans-serif`;
+  for(let i=0;i<W*H;i++){const k=clues[i];if(k<0)continue;let n=0,x=0;for(const e of G.cellE[i]){if(ps[e]===1)n++;else if(ps[e]===2)x++}
+    ctx.fillStyle=n>k?line:n===k&&(k>0||x===4)?ok:ink;ctx.fillText(k,pad+(i%W+.5)*cs,14+((i/W|0)+.5)*cs+1)}
+  if(flash&&Date.now()<flash.until){const[a,b]=G.edgeV[flash.e];ctx.strokeStyle=flash.bad?line:'#f5b700';ctx.globalAlpha=.35;ctx.lineWidth=cs*.38;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(vx(a),vy(a));ctx.lineTo(vx(b),vy(b));ctx.stroke();ctx.globalAlpha=1}
+  ctx.lineCap='round';
+  for(let e=0;e<G.E;e++){if(!ps[e])continue;const[a,b]=G.edgeV[e],x1=vx(a),y1=vy(a),x2=vx(b),y2=vy(b);
+    if(ps[e]===1){ctx.strokeStyle=line;ctx.lineWidth=Math.max(3,cs*.11);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
+    else{const mx=(x1+x2)/2,my=(y1+y2)/2,s=cs*.09;ctx.strokeStyle=mute;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(mx-s,my-s);ctx.lineTo(mx+s,my+s);ctx.moveTo(mx+s,my-s);ctx.lineTo(mx-s,my+s);ctx.stroke()}}
+  ctx.fillStyle=ink;for(let v=0;v<G.NV;v++){ctx.beginPath();ctx.arc(vx(v),vy(v),Math.max(2.2,cs*.055),0,7);ctx.fill()}
+}
+function pulse(){draw();if(flash&&Date.now()<flash.until)requestAnimationFrame(pulse);else{flash=null;draw()}}
+
+// ---------- input ----------
+function pt(ev){const r=cv.getBoundingClientRect();return{x:(ev.clientX-r.left-pad)/cs,y:(ev.clientY-r.top-14)/cs}}
+function nearEdge(p){
+  let best=-1,bd=.42;const r=Math.round(p.y),c=Math.floor(p.x);
+  if(r>=0&&r<=H&&c>=0&&c<W){const d=Math.abs(p.y-r);if(d<bd){bd=d;best=G.h(r,c)}}
+  const c2=Math.round(p.x),r2=Math.floor(p.y);
+  if(c2>=0&&c2<=W&&r2>=0&&r2<H){const d=Math.abs(p.x-c2);if(d<bd){bd=d;best=G.v(r2,c2)}}
+  return best;
+}
+function nearVert(p,tol){const r=Math.round(p.y),c=Math.round(p.x);if(r<0||c<0||r>H||c>W)return-1;return Math.hypot(p.x-c,p.y-r)<tol?r*(W+1)+c:-1}
+function between(a,b){const ra=a/(W+1)|0,ca=a%(W+1),rb=b/(W+1)|0,cb=b%(W+1);
+  if(ra===rb&&Math.abs(ca-cb)===1)return G.h(ra,Math.min(ca,cb));if(ca===cb&&Math.abs(ra-rb)===1)return G.v(Math.min(ra,rb),ca);return-1}
+let drag=null;
+cv.addEventListener('pointerdown',ev=>{if(done||!sol.some(x=>x))return;cv.setPointerCapture(ev.pointerId);const p=pt(ev);drag={p0:p,v:nearVert(p,.4),moved:false,paint:null,stroke:[]}});
+cv.addEventListener('pointermove',ev=>{if(!drag)return;const p=pt(ev);
+  if(!drag.moved&&Math.hypot(p.x-drag.p0.x,p.y-drag.p0.y)>.3)drag.moved=true;
+  if(!drag.moved||drag.v<0)return;const v=nearVert(p,.36);if(v<0||v===drag.v)return;
+  const e=between(drag.v,v);if(e<0){drag.v=v;return}
+  if(drag.paint===null)drag.paint=ps[e]===1?0:1;
+  if(ps[e]!==drag.paint){drag.stroke.push([e,ps[e]]);ps[e]=drag.paint;draw()}drag.v=v});
+cv.addEventListener('pointerup',ev=>{if(!drag)return;
+  if(!drag.moved){const e=nearEdge(drag.p0);if(e>=0){drag.stroke.push([e,ps[e]]);ps[e]=(ps[e]+1)%3}}
+  if(drag.stroke.length){undo.push(drag.stroke);changed()}drag=null});
+cv.addEventListener('pointercancel',()=>{if(drag&&drag.stroke.length){undo.push(drag.stroke);changed()}drag=null});
+
+function changed(){draw();
+  const st=new Int8Array(G.E);for(let e=0;e<G.E;e++)st[e]=ps[e]===1?1:0;
+  if(loopOK(st,clues))win(false);
+}
+function win(revealed){done=true;clearInterval(timer);const t=fmt(Date.now()-t0);
+  $('overT').textContent=revealed?'Revealed':'Solved!';
+  let best='';if(!revealed){try{const k='slither-best-'+W+'-'+diff,b=+localStorage.getItem(k)||0,s=Date.now()-t0;if(!b||s<b){localStorage.setItem(k,s);best=' · New best!'}else best=' · Best '+fmt(b)}catch(e){}}
+  $('overP').textContent=revealed?'Here is the loop. Try a fresh one?':`${W}×${H} ${diff} in ${t}${hints?` with ${hints} hint${hints>1?'s':''}`:''}${best}`;
+  setTimeout(()=>$('over').classList.add('on'),revealed?900:350);setMsg(revealed?'Solution shown':'Nice work!')}
+const fmt=ms=>{const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+function tick(){if(!done)$('time').textContent=fmt(Date.now()-t0)}
+function setMsg(m){$('msg').textContent=m}
+
+$('undo').onclick=()=>{if(done)return;const s=undo.pop();if(!s)return;for(let i=s.length-1;i>=0;i--)ps[s[i][0]]=s[i][1];draw()};
+$('clear').onclick=()=>{if(done)return;const s=[];for(let e=0;e<G.E;e++)if(ps[e]){s.push([e,ps[e]]);ps[e]=0}if(s.length)undo.push(s);draw()};
+$('hint').onclick=()=>{if(done||!sol.some(x=>x))return;hints++;
+  let e=-1;for(let i=0;i<G.E;i++)if(ps[i]===1&&!sol[i]){e=i;break}
+  if(e>=0){flash={e,bad:true,until:Date.now()+1600};setMsg('That line doesn’t belong');pulse();return}
+  for(let i=0;i<G.E&&e<0;i++)if(sol[i]&&ps[i]!==1&&G.edgeV[i].some(v=>G.vertE[v].some(f=>ps[f]===1)))e=i;
+  if(e<0)for(let i=0;i<G.E;i++)if(sol[i]&&ps[i]!==1){e=i;break}
+  if(e<0)return;undo.push([[e,ps[e]]]);ps[e]=1;flash={e,bad:false,until:Date.now()+1600};setMsg('Added a line');pulse();changed()};
+$('reveal').onclick=()=>{if(done||!sol.some(x=>x))return;for(let e=0;e<G.E;e++)ps[e]=sol[e]?1:(ps[e]===2?0:ps[e]===1?0:0);draw();win(true)};
+$('newBtn').onclick=$('again').onclick=generate;
+document.addEventListener('keydown',ev=>{if((ev.ctrlKey||ev.metaKey)&&ev.key==='z'){ev.preventDefault();$('undo').click()}});
+
+function seg(id,cur,set){const el=$(id);const upd=()=>el.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v==cur()));
+  el.onclick=ev=>{const b=ev.target.closest('button');if(!b)return;set(b.dataset.v);upd();try{localStorage.setItem('slither-'+id,b.dataset.v)}catch(e){}generate()};upd();return upd}
+try{W=H=+(localStorage.getItem('slither-size')||7);diff=localStorage.getItem('slither-diff')||'medium'}catch(e){}
+seg('size',()=>W,v=>{W=H=+v});seg('diff',()=>diff,v=>{diff=v});
+const ro=new ResizeObserver(()=>{layout();draw()});ro.observe(cv.parentElement);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+document.fonts&&document.fonts.ready.then(draw);
+generate();
+}
+</script>
+</body>
+</html>
